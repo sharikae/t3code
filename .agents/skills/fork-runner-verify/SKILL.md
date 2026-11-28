@@ -12,12 +12,14 @@ description: mc の runner（Linux の使い捨てコンテナ。sudo なし・d
 
 - **large（8 GiB）の箱で動かす。** medium（4 GiB）では web のビルドも dev サーバーも OOM で落ちる（`/sys/fs/cgroup/memory.events` の `oom_kill`）
 - 箱が小さいときは、同じコマンドを道具箱で流す（`scripts/fork/toolbox.sh run <コマンド>`。docker の兄弟コンテナで、箱のメモリの上限の外）。
-  道具箱は `--network host` なので、中で起こしたサーバーには箱から `localhost` で届く
+  道具箱は `--network host` なので、中で起こしたサーバーには箱から `localhost` で届く。
+  道具箱の `/tmp` は箱の `/tmp` と別物なので、箱と道具箱で共有するもの（dev の `--home-dir` など）は作業ツリーの中に置く。
+  道具箱に gh は無く、サーバーのログに GitHub の資格情報が無いというエラーが出るが、画面の確認には関係ない
 
 ## Web
 
 1. dev サーバーをハーネスのバックグラウンドで起こし、出力をファイルへ落とす:
-   `vp run dev --home-dir /tmp/t3-dev-home > /tmp/t3-dev.log 2>&1`
+   `vp run dev --home-dir "$PWD/.t3/dev-home" > /tmp/t3-dev.log 2>&1`（`.t3/` は追跡しない）
    ポートは `[dev-runner] … serverPort=… webPort=…` の行、ペアリングは `pairingUrl:` の行から読む（URL の token は使い切り。ログやチャットへ貼らない）
 2. 画面を撮る:
    ```sh
@@ -27,10 +29,10 @@ description: mc の runner（Linux の使い捨てコンテナ。sudo なし・d
    dev の初回は変換に 20〜30 秒かかる（短いとスプラッシュが撮れる）。出力の `problems` にコンソールのエラー・失敗した要求が並ぶ。
    PNG は Read で見る。`--mobile` で Pixel 7 の幅、`--eval` でページの中の式を評価する
 3. token を使い切ったら新しく作る（同じ `--base-dir` で）:
-   `node apps/server/src/bin.ts auth pairing create --base-dir /tmp/t3-dev-home --base-url http://localhost:<webPort> --ttl 15m`
+   `T3CODE_PORT=<serverPort> node apps/server/src/bin.ts auth pairing create --base-dir "$PWD/.t3/dev-home" --base-url http://localhost:<webPort> --ttl 15m`
    の `Pair URL:` の行
 4. 有料のモデルを使わずに turn を描かせるには Replay を使う:
-   `node apps/server/src/bin.ts thread start --base-dir /tmp/t3-dev-home --provider devReplay --model showcase <project> "go"`
+   `node apps/server/src/bin.ts thread start --base-dir "$PWD/.t3/dev-home" --provider devReplay --model showcase <project> "go"`
 5. 操作の多い確認は、同じ Playwright（`createRequire` で `apps/web` から `playwright` を読む。web-check.mjs が手本）で台本を書いて流す
 6. 止めるのは自分で起こしたものだけ（ハーネスのバックグラウンドの停止か、`ss -H -ltnp` で自分のポートの持ち主を確かめて）。
    道具箱で起こしたなら `docker ps --filter ancestor=t3code-fork-toolbox:local` のコンテナを `docker stop`
@@ -64,9 +66,10 @@ scripts/fork/android.sh install      # build の APK を入れる
   エミュレータは `--network host` なので、中の `10.0.2.2` が箱の `127.0.0.1` に届く
 - dev client を Metro へ繋ぐ:
   `scripts/fork/android.sh open 't3code-dev://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8081&disableAutoLaunch=1&disableFab=1'`。
-  初回のバンドルは 1 分ほど（Metro のログの `Android Bundled`）。初めて開くと開発メニューの案内が出るので、Continue と × を押して閉じる
-- バックエンドへ繋ぐ: 上の手順 3 で `--base-url http://10.0.2.2:<serverPort>` のペアリングの URL を作り、
-  `t3code-dev://connections/new?pairingUrl=<URL を encodeURIComponent したもの>&autoConnect=1` を `open` する
+  初回のバンドルは 1 分ほど（Metro のログの `Android Bundled`）。`disableAutoLaunch=1&disableFab=1` で開発メニューの案内と浮きボタンが出ない
+- バックエンドへ繋ぐ: `scripts/fork/android.sh pair <serverPort>`（`<serverPort>` は Web の手順 1 のログの値。`--home-dir` を変えたら 2 つ目の引数に渡す）。
+  `http://10.0.2.2:<serverPort>` のペアリングの URL を作り、token を出さずに `t3code-dev://connections/new?…&autoConnect=1` で開く。
+  繋がるとホームにサーバーのスレッドが並ぶ。繋ぎ直すなら `scripts/fork/android.sh adb shell pm clear com.t3tools.t3code.dev` で未接続に戻す
 - 画面: `scripts/fork/android.sh screenshot /tmp/t3-android.png` → Read で見る。操作は `scripts/fork/android.sh adb shell input …`
 - 終わったら `scripts/fork/android.sh stop`
 - `/dev/kvm` を渡せないホストではエミュレータは動かない（`emulator` がそう言って止まる）。そのときは APK のビルドまでにして、
