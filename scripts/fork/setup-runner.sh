@@ -52,6 +52,9 @@ if [[ "$mem_max" != "max" ]] && ((mem_max < 7 * 1024 * 1024 * 1024)); then
   echo "注意: この箱のメモリの上限は $((mem_max / 1024 / 1024)) MiB。web のビルド（vp run build・build:desktop）は 4 GiB で落ちる。"
   echo "      mc のセッションは --class large で起こすか、重いビルドを scripts/fork/toolbox.sh run で流す。"
 fi
+if ! command -v c++ > /dev/null; then
+  echo "注意: c++ が無い。mobile の t3-highlights のテストは C++ をビルドするので、scripts/fork/toolbox.sh run で流す。"
+fi
 if ! docker version > /dev/null 2>&1; then
   echo "注意: docker が使えない。デスクトップの Linux ビルドと Android は道具箱が要る。"
 fi
