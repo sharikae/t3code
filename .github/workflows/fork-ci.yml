@@ -73,11 +73,15 @@ jobs:
   macos-dmg:
     name: macOS（未署名の .dmg）
     if: github.repository == 'sharikae/t3code' && github.event_name == 'workflow_dispatch' && inputs.macos
-    runs-on: macos-15
+    # Apple Speech の補助（native/apple-speech）は Xcode 26 以降の SDK が要る。上流の release.yml の mac と同じ macOS 26
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Xcode の版
+        run: xcodebuild -version
 
       - name: Vite+ と依存
         uses: ./.github/actions/setup-ci-deps

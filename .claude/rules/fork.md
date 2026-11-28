@@ -19,8 +19,9 @@
   作業ツリーと `/tmp` の下だけ）。KVM は箱に無いが `docker run --device /dev/kvm` で兄弟コンテナへ渡せる
 - 準備は `scripts/fork/setup-runner.sh`（vite-plus が Node 26・pnpm 12 を揃える）→ 使うシェルで `. ~/.config/vite-plus/env`
 - **箱の大きさ**: web のビルド・dev サーバー・pre-commit の knip は 4 GiB（medium）で OOM になる。large で起こす。小さい箱では `scripts/fork/toolbox.sh run <コマンド>`
-- 箱に無い道具（libsecret・Xvfb・Rust・JDK・Android SDK）が要るもの —— デスクトップのビルドと起動の確認、AppImage、Android —— は
-  道具箱（`scripts/fork/toolbox.sh`・`scripts/fork/android.sh`）で流す
+- 箱に無い道具（C/C++ のコンパイラ・libsecret・Xvfb・Rust・JDK・Android SDK）が要るもの —— デスクトップのビルドと起動の確認、AppImage、
+  Android、mobile の `t3-highlights` のテスト（`c++` でホストに C++ をビルドして流す）—— は道具箱（`scripts/fork/toolbox.sh`・
+  `scripts/fork/android.sh`）で流す。mobile のテストを全部流すなら `scripts/fork/toolbox.sh run vp run --filter @t3tools/mobile test`
 - 画面の確認は skill `fork-runner-verify`（上流の `test-t3-app`・`test-t3-mobile` の Browser・Device のパネルは runner に無い）
 - Mac の .app / .dmg・署名・公証、iOS のビルドとシミュレータは runner ではできない。macOS（CI の `fork-ci` の macOS ジョブか Mac の実機）へ回す
 - 道具箱のイメージ・ボリュームはセッションの終わりに mc が片付ける（次のセッションは作り直し）

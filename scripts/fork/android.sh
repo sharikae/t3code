@@ -5,7 +5,9 @@
 #   scripts/fork/android.sh build [abi]           dev client の APK を作る（既定 x86_64。初回 15〜30 分）
 #   scripts/fork/android.sh emulator              エミュレータを起こして起動を待つ（KVM が要る）
 #   scripts/fork/android.sh install [apk]         APK を入れる（既定は build の出力）
-#   scripts/fork/android.sh open <url>            URL を開く（dev client の接続 URL・ペアリングの URL）
+#   scripts/fork/android.sh open <url>            URL を開く（dev client を Metro へ繋ぐ URL など）
+#   scripts/fork/android.sh pair <serverPort> [baseDir]
+#                                                 dev サーバーとペアリングする（baseDir は dev の --home-dir。既定 .t3/dev-home）
 #   scripts/fork/android.sh screenshot <out.png>  画面を PNG で保存する
 #   scripts/fork/android.sh adb <引数…>           エミュレータのコンテナの中で adb を打つ
 #   scripts/fork/android.sh stop                  エミュレータを止める
@@ -49,6 +51,34 @@ emu() {
   docker exec "$emulator_name" "$@"
 }
 
+# adb shell は引数をつないで端末の sh へ 1 行で渡す。URL の & や ? を端末の sh に解釈させないよう単一引用符で括る
+remote_quote() {
+  local q="'\\''"
+  printf "'%s'" "${1//\'/$q}"
+}
+
+cmd_open() {
+  emu adb shell "am start -a android.intent.action.VIEW -d $(remote_quote "$1")"
+}
+
+# ペアリングの URL（使い切りの token 入り）は画面にもログにも出さず、deep link にしてそのまま開く。
+# 作るのは箱の node（setup-runner.sh の後で . ~/.config/vite-plus/env を読んだシェル）
+cmd_pair() {
+  local port="$1" base_dir out pair link
+  base_dir="$(realpath -m "${2:-$repo/.t3/dev-home}")"
+  if ! out="$(cd "$repo" && T3CODE_PORT="$port" node apps/server/src/bin.ts auth pairing create \
+    --base-dir "$base_dir" --base-url "http://10.0.2.2:$port" --ttl 15m --label agent-mobile 2>&1)"; then
+    sed 's/token=[^&[:space:]]*/token=<redacted>/g' <<< "$out" | tail -5 >&2
+    echo "ペアリングの URL を作れない（baseDir が dev サーバーの --home-dir と同じか確かめる）" >&2
+    exit 1
+  fi
+  pair="$(sed -n 's/^Pair URL: //p' <<< "$out" | tail -1)"
+  [[ -n "$pair" ]] || { echo "auth pairing create の出力に Pair URL が無い" >&2; exit 1; }
+  link="$(PAIRING_URL="$pair" node -e 'process.stdout.write("t3code-dev://connections/new?" + new URLSearchParams({ pairingUrl: process.env.PAIRING_URL, autoConnect: "1" }))')"
+  cmd_open "$link" > /dev/null
+  echo "opened the pairing route for http://10.0.2.2:$port"
+}
+
 cmd_emulator() {
   ensure_image
   if docker ps --format '{{.Names}}' | grep -qx "$emulator_name"; then
@@ -90,12 +120,13 @@ case "${1:-}" in
   build) cmd_build "${2:-}" ;;
   emulator) cmd_emulator ;;
   install) emu adb install -r "${2:-$default_apk}" ;;
-  open) emu adb shell am start -a android.intent.action.VIEW -d "${2:?url が要る}" ;;
+  open) cmd_open "${2:?url が要る}" ;;
+  pair) cmd_pair "${2:?dev サーバーの serverPort が要る}" "${3:-}" ;;
   screenshot) emu adb exec-out screencap -p > "${2:?出力先の .png が要る}" && echo "saved: $2" ;;
   adb) shift && emu adb "$@" ;;
   stop) docker rm -f "$emulator_name" > /dev/null && echo "stopped" ;;
   *)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

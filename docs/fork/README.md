@@ -71,7 +71,7 @@
     | xargs -r -n1 gh workflow disable -R sharikae/t3code
   ```
 - `fork-ci.yml`: push と PR で Linux（`ubuntu-24.04`）の型検査とビルド。手動の起動（`workflow_dispatch` の `macos`）で
-  macOS（`macos-15`）の未署名の .dmg を作って成果物に残す
+  macOS（`macos-26`。Apple Speech の補助に Xcode 26 以降が要る）の未署名の .dmg を作って成果物に残す
 - **費用**: public のリポジトリは GitHub ホストの標準の runner（Linux・macOS とも）が無料で、分数の上限も無い
   （larger runner は有料）。private にした場合の単価（2026-01 の改定後）は Linux 2-core が 1 分 $0.006、macOS の標準が 1 分 $0.062
   （Linux の約 10 倍。Free プランの無料枠は月 $12 ぶん）
